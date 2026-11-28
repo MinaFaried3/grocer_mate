@@ -62,12 +62,15 @@ GoRouter createAppRouter() {
           //------------ Home Route ---------------
           GoRoute(
             path: RoutesConstants.home,
-            builder: (context, state) => CatalogScreen(
-              onSettings: () => showSettings(context),
-              onProductSelected: (id) => context.goNamed(
-                RoutesConstants.productName,
-                pathParameters: {'id': id},
-                extra: context.read<ShoppingBloc>(),
+            pageBuilder: (context, state) => NoTransitionPage<void>(
+              key: state.pageKey,
+              child: CatalogScreen(
+                onSettings: () => showSettings(context),
+                onProductSelected: (id) => context.goNamed(
+                  RoutesConstants.productName,
+                  pathParameters: {'id': id},
+                  extra: context.read<ShoppingBloc>(),
+                ),
               ),
             ),
             routes: [
@@ -104,31 +107,40 @@ GoRouter createAppRouter() {
           //------------ Cart Route ---------------
           GoRoute(
             path: RoutesConstants.cart,
-            builder: (context, state) => CartScreen(
-              onBrowse: () => context.go(RoutesConstants.home),
-              onSettings: () => showSettings(context),
+            pageBuilder: (context, state) => NoTransitionPage<void>(
+              key: state.pageKey,
+              child: CartScreen(
+                onBrowse: () => context.go(RoutesConstants.home),
+                onSettings: () => showSettings(context),
+              ),
             ),
           ),
 
           //------------ Saved Route ---------------
           GoRoute(
             path: RoutesConstants.saved,
-            builder: (context, state) => SavedScreen(
-              onBrowse: () => context.go(RoutesConstants.home),
-              onSettings: () => showSettings(context),
+            pageBuilder: (context, state) => NoTransitionPage<void>(
+              key: state.pageKey,
+              child: SavedScreen(
+                onBrowse: () => context.go(RoutesConstants.home),
+                onSettings: () => showSettings(context),
+              ),
             ),
           ),
 
           //------------ Orders Route ---------------
           GoRoute(
             path: RoutesConstants.orders,
-            builder: (context, state) => BlocProvider<OrdersCubit>(
-              create: (_) => injector.createOrdersCubit()..refresh(),
-              child: OrdersScreen(
-                onSettings: () => showSettings(context),
-                onOrderSelected: (id) => context.goNamed(
-                  RoutesConstants.orderDetailName,
-                  pathParameters: {'id': id},
+            pageBuilder: (context, state) => NoTransitionPage<void>(
+              key: state.pageKey,
+              child: BlocProvider<OrdersCubit>(
+                create: (_) => injector.createOrdersCubit()..refresh(),
+                child: OrdersScreen(
+                  onSettings: () => showSettings(context),
+                  onOrderSelected: (id) => context.goNamed(
+                    RoutesConstants.orderDetailName,
+                    pathParameters: {'id': id},
+                  ),
                 ),
               ),
             ),
