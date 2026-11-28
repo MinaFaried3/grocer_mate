@@ -11,6 +11,9 @@ abstract final class RoutesConstants {
   static const productName = 'product';
   static const cart = '/cart';
   static const saved = '/saved';
+  static const orders = '/orders';
+  static const orderDetail = ':id';
+  static const orderDetailName = 'orderDetail';
 
   //------------ Route Helpers ---------------
   static String productPath(String id) => '/products/$id';

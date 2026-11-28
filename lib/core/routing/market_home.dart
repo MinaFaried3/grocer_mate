@@ -19,11 +19,16 @@ class const MarketHome({
     RoutesConstants.home,
     RoutesConstants.cart,
     RoutesConstants.saved,
+    RoutesConstants.orders,
   ];
 
   int get _currentIndex => switch (location) {
     RoutesConstants.cart => 1,
     RoutesConstants.saved => 2,
+    _
+        when location == RoutesConstants.orders ||
+            location.startsWith('${RoutesConstants.orders}/') =>
+      3,
     _ => 0,
   };
 
@@ -136,6 +141,13 @@ class const MarketHome({
                       child: const Icon(Icons.bookmark_border_rounded),
                     ),
                     label: 'Saved',
+                  ),
+
+                  //------------ Orders Tab ---------------
+                  const NavigationDestination(
+                    icon: Icon(Icons.receipt_long_outlined),
+                    selectedIcon: Icon(Icons.receipt_long_rounded),
+                    label: 'Orders',
                   ),
                 ],
               ),

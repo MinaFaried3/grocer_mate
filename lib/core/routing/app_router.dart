@@ -11,9 +11,13 @@ import 'package:grocer_mate/features/catalog/presentation/controllers/product_de
 import 'package:grocer_mate/features/catalog/presentation/ui/screens/catalog_screen.dart';
 import 'package:grocer_mate/features/catalog/presentation/ui/screens/product_screen.dart';
 import 'package:grocer_mate/features/shopping/injection/shopping_dependencies.dart';
+import 'package:grocer_mate/features/shopping/presentation/controllers/order_detail_controller.dart';
+import 'package:grocer_mate/features/shopping/presentation/controllers/orders_cubit.dart';
 import 'package:grocer_mate/features/shopping/presentation/controllers/shopping_bloc.dart';
 import 'package:grocer_mate/features/shopping/presentation/controllers/shopping_event.dart';
 import 'package:grocer_mate/features/shopping/presentation/ui/screens/cart_screen.dart';
+import 'package:grocer_mate/features/shopping/presentation/ui/screens/order_detail_screen.dart';
+import 'package:grocer_mate/features/shopping/presentation/ui/screens/orders_screen.dart';
 import 'package:grocer_mate/features/shopping/presentation/ui/screens/saved_screen.dart';
 
 import 'market_home.dart';
@@ -113,6 +117,39 @@ GoRouter createAppRouter() {
               onBrowse: () => context.go(RoutesConstants.home),
               onSettings: () => showSettings(context),
             ),
+          ),
+
+          //------------ Orders Route ---------------
+          GoRoute(
+            path: RoutesConstants.orders,
+            builder: (context, state) => BlocProvider<OrdersCubit>(
+              create: (_) => injector.createOrdersCubit()..refresh(),
+              child: OrdersScreen(
+                onSettings: () => showSettings(context),
+                onOrderSelected: (id) => context.goNamed(
+                  RoutesConstants.orderDetailName,
+                  pathParameters: {'id': id},
+                ),
+              ),
+            ),
+            routes: [
+              //------------ Order Details Route ---------------
+
+              GoRoute(
+                path: RoutesConstants.orderDetail,
+                name: RoutesConstants.orderDetailName,
+                parentNavigatorKey: RoutesConstants.rootNavigatorKey,
+                builder: (context, state) {
+                  final id = state.pathParameters['id']!;
+                  return BlocProvider<OrderDetailController>(
+                    key: ValueKey(id),
+                    create: (_) =>
+                        injector.createOrderDetailController(id)..load(),
+                    child: const OrderDetailScreen(),
+                  );
+                },
+              ),
+            ],
           ),
         ],
       ),

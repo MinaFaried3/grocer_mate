@@ -8,12 +8,15 @@ import 'package:grocer_mate/features/catalog/injection/catalog_dependencies.dart
 
 import '../data/repositories/shopping_repository_impl.dart';
 import '../data/repositories/checkout_repository_impl.dart';
+import '../data/sources/local_orders_source.dart';
 import '../data/sources/local_shopping_source.dart';
 import '../data/sources/mock_checkout_remote_ds.dart';
 import '../domain/entities/checkout_settings.dart';
 import '../domain/repositories/checkout_repository.dart';
 import '../domain/repositories/shopping_repository.dart';
 import '../domain/use_cases/submit_pending_purchase.dart';
+import '../presentation/controllers/order_detail_controller.dart';
+import '../presentation/controllers/orders_cubit.dart';
 import '../presentation/controllers/shopping_bloc.dart';
 
 extension ShoppingDependencies on Injector {
@@ -44,6 +47,17 @@ extension ShoppingDependencies on Injector {
       createPurchaseId: const Uuid().v4,
     );
   });
+
+  OrdersCubit createOrdersCubit() => factory(() => OrdersCubit(_localOrders));
+
+  OrderDetailController createOrderDetailController(String id) =>
+      factoryWithParameter<OrderDetailController, String>(
+        (id) => OrderDetailController(_localOrders, id),
+        id,
+      );
+
+  LocalOrdersSource get _localOrders =>
+      singleton(() => LocalOrdersSource(marketStore));
 
   CheckoutRepository get _checkoutRepository => singleton<CheckoutRepository>(
     () => CheckoutRepositoryImpl(_checkoutSource, isOnline),

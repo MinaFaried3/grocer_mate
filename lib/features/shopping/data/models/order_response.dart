@@ -19,4 +19,6 @@ class const OrderResponse({
 }) {
   factory fromJson(Json json) => _$OrderResponseFromJson(json);
   Json toJson() => _$OrderResponseToJson(this);
+
+  DateTime? get localDate => DateTime.tryParse(createdAt)?.toLocal();
 }

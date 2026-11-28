@@ -1,9 +1,6 @@
 1- reponsive
 2- ios - android - web
 3- secuirty
-4- local data source and secure
-6- dev tools
-7- caching
 11- demo video
 
 
@@ -14,12 +11,6 @@
 11- Outbox	queued	purchase:	user	can	tap	Buy	offline	→ “Queued”;	when	online,	app
 revalidates	and	submits.
 12- idemtoncey
-
-
-
-
-
-
 
  Short	screen	recording	(≤2	min)	showing:	search,	add	to	cart,	save	for	later,	go	offline,queue
 purchase (Bonus),	reconnect	&	resolve	revalidation.
@@ -34,11 +25,6 @@ purchase (Bonus),	reconnect	&	resolve	revalidation.
    functionalities.
 
 
-
-
-
-
-   1- don;t depend at any package directly
 
 
 

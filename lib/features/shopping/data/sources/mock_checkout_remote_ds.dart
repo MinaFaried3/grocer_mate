@@ -268,6 +268,7 @@ class MockCheckoutRemoteDS with MockJsonReader implements CheckoutRemoteSource {
         fulfilled.add({'productId': id, 'qty': availableQty});
         orderLines.add({
           'productId': id,
+          'title': product?['title'],
           'qty': availableQty,
           'unitPrice': price / 100,
         });
