@@ -1,7 +1,10 @@
 import 'package:grocer_mate/core/storage/json_fields.dart';
 import 'package:json_annotation/json_annotation.dart';
 
-import '../../domain/entities/shopping.dart';
+import '../../domain/entities/checkout_change.dart';
+import '../../domain/entities/purchase_result.dart';
+import 'order_receipt.dart';
+import 'pending_purchase.dart';
 import 'price_change_response.dart';
 import 'purchase_item.dart';
 import 'stock_change_response.dart';
@@ -25,7 +28,7 @@ class const PurchaseResponse({
   Json toJson() => _$PurchaseResponseToJson(this);
 
   PurchaseResult toResult(PendingPurchase purchase) => switch (status) {
-    'success' => _receipt(),
+    'success' => PurchaseCompleted(receipt: _receipt()),
     'price_changed' => _review(purchase, prices: changes ?? const []),
     'out_of_stock' => _review(purchase, stocks: items ?? const []),
     'review_required' => _review(
@@ -64,23 +67,22 @@ class const PurchaseResponse({
     };
 
     //------------ Match Changes to the Pending Purchase ---------------
-    final updates = [
+    final updates = {
       for (final line in purchase.lines)
         if (currentPrices.containsKey(line.product.id) ||
             currentStocks.containsKey(line.product.id))
-          CheckoutChange(
-            productId: line.product.id,
+          line.product.id: CheckoutChange(
             currentPrice: currentPrices[line.product.id] ?? line.product.price,
             available: currentStocks[line.product.id] ?? line.product.stock,
           ),
-    ];
+    };
     if (updates.isEmpty) {
       throw const FormatException('Purchase review is missing changes.');
     }
-    return PurchaseReview(List.unmodifiable(updates));
+    return PurchaseReview(Map.unmodifiable(updates));
   }
 
-  PartialPurchase _partial(PendingPurchase purchase) {
+  PurchaseCompleted _partial(PendingPurchase purchase) {
     //------------ Validate Fulfilled Quantities ---------------
     final lines = {for (final line in purchase.lines) line.product.id: line};
     final completed = <String, int>{};
@@ -104,10 +106,10 @@ class const PurchaseResponse({
         if ((completed[line.product.id] ?? 0) < line.quantity)
           line.withQuantity(line.quantity - (completed[line.product.id] ?? 0)),
     ];
-    return PartialPurchase(
-      List.unmodifiable(unfulfilled),
+    return PurchaseCompleted(
+      remaining: List.unmodifiable(unfulfilled),
       receipt: orderId != null && finalTotal != null ? _receipt() : null,
-      note: note,
+      note: note ?? 'Available items were ordered. Remaining items are in your cart.',
     );
   }
 }

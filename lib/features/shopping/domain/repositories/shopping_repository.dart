@@ -1,4 +1,4 @@
-import '../entities/shopping.dart';
+import '../../data/models/shopping_data.dart';
 
 abstract interface class ShoppingRepository {
   Future<ShoppingData> read();

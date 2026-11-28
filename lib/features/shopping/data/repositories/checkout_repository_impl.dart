@@ -1,7 +1,8 @@
 import 'package:grocer_mate/core/network/connectivity/offline_exception.dart';
 
-import '../../domain/entities/shopping.dart';
+import '../../domain/entities/purchase_result.dart';
 import '../../domain/repositories/checkout_repository.dart';
+import '../models/pending_purchase.dart';
 import '../models/purchase_request.dart';
 import '../sources/checkout_remote_source.dart';
 

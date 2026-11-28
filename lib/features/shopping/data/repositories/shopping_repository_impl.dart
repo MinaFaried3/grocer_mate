@@ -1,12 +1,18 @@
+import 'package:grocer_mate/core/storage/local_storage.dart';
+
 import '../../domain/repositories/shopping_repository.dart';
 import '../models/shopping_data.dart';
-import '../sources/local_shopping_source.dart';
 
-class const ShoppingRepositoryImpl(final LocalShoppingSource _source)
+class const ShoppingRepositoryImpl(final LocalStorage _storage)
     implements ShoppingRepository {
-  @override
-  Future<ShoppingData> read() async => await _source.read() ?? const .new();
+  static const _key = 'shopping_v1';
 
   @override
-  Future<void> write(ShoppingData data) => _source.write(data);
+  Future<ShoppingData> read() async {
+    final json = await _storage.read(_key);
+    return json == null ? const ShoppingData() : ShoppingData.fromJson(json);
+  }
+
+  @override
+  Future<void> write(ShoppingData data) => _storage.write(_key, data.toJson());
 }

@@ -1,7 +1,7 @@
 import 'package:grocer_mate/core/storage/json_fields.dart';
 import 'package:json_annotation/json_annotation.dart';
 
-import '../../domain/entities/shopping.dart';
+import 'pending_purchase.dart';
 import 'purchase_item.dart';
 
 part 'purchase_request.g.dart';
