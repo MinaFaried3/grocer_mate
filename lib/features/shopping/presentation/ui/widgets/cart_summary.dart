@@ -6,7 +6,8 @@ import 'package:grocer_mate/features/app/presentation/controllers/app_connection
 import 'package:grocer_mate/core/theme/theme_context.dart';
 import 'package:grocer_mate/core/widgets/market_panel.dart';
 
-import '../../../domain/entities/shopping.dart';
+import '../../../data/models/shopping_data.dart';
+import '../../../domain/entities/order_totals.dart';
 import '../../controllers/shopping_bloc.dart';
 import '../../controllers/shopping_event.dart';
 import 'order_amount_row.dart';

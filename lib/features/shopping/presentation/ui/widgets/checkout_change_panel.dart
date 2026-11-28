@@ -4,7 +4,8 @@ import 'package:grocer_mate/core/helpers/money.dart';
 import 'package:grocer_mate/core/theme/theme_context.dart';
 import 'package:grocer_mate/core/widgets/market_panel.dart';
 
-import '../../../domain/entities/shopping.dart';
+import '../../../domain/entities/cart_line.dart';
+import '../../../domain/entities/checkout_change.dart';
 
 class const CheckoutChangePanel({
   super.key,

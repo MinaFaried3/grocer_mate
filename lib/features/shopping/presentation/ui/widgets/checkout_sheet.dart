@@ -4,14 +4,17 @@ import 'package:material_ui/material_ui.dart';
 import 'package:grocer_mate/core/helpers/money.dart';
 import 'package:grocer_mate/core/theme/theme_context.dart';
 
-import '../../../domain/entities/shopping.dart';
+import '../../../domain/entities/cart_line.dart';
+import '../../../domain/entities/order_totals.dart';
+import '../../../domain/entities/purchase_result.dart';
 import '../../controllers/shopping_bloc.dart';
 import '../../controllers/shopping_event.dart';
 import 'checkout_change_panel.dart';
 
 Future<void> showCheckoutReview(
   BuildContext context,
-  CheckoutReviewMemento memento,
+  List<CartLine> lines,
+  PurchaseReview review,
 ) {
   final bloc = context.read<ShoppingBloc>();
   return showModalBottomSheet<void>(
@@ -21,7 +24,8 @@ Future<void> showCheckoutReview(
     useSafeArea: true,
     showDragHandle: true,
     builder: (context) => _CheckoutSheet(
-      memento: memento,
+      lines: lines,
+      review: review,
       onSubmit: (quantities) {
         bloc.add(CheckoutAccepted(quantities));
         Navigator.of(context).pop();
@@ -31,7 +35,8 @@ Future<void> showCheckoutReview(
 }
 
 class const _CheckoutSheet({
-  required final CheckoutReviewMemento memento,
+  required final List<CartLine> lines,
+  required final PurchaseReview review,
   required final ValueChanged<Map<String, int>> onSubmit,
 }) extends StatefulWidget {
   @override
@@ -44,11 +49,8 @@ class _CheckoutSheetState() extends State<_CheckoutSheet> {
   @override
   Widget build(BuildContext context) {
     final theme = context.theme;
-    final memento = widget.memento;
-    final changes = {
-      for (final change in memento.changes) change.productId: change,
-    };
-    final adjusted = memento.resolve(_quantities);
+    final review = widget.review;
+    final adjusted = review.applyTo(widget.lines, _quantities);
     final totals = OrderTotals.forLines(adjusted);
 
     return SafeArea(
@@ -78,8 +80,8 @@ class _CheckoutSheetState() extends State<_CheckoutSheet> {
                   ),
 
                   //------------ Adjust Changed Items ---------------
-                  for (final line in memento.lines)
-                    if (changes[line.product.id] case final change?) ...[
+                  for (final line in widget.lines)
+                    if (review.changes[line.product.id] case final change?) ...[
                       const SizedBox(height: 12),
                       CheckoutChangePanel(
                         line: line,

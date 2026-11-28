@@ -57,11 +57,14 @@ class const MarketHome({
           listenWhen: (before, after) =>
               before.review != after.review && after.review != null,
           listener: (context, state) {
+            final review = state.review;
+            final pending = state.data?.pending;
+            if (review == null || pending == null) return;
             context.go(RoutesConstants.cart);
             // Let the Cart route settle before showing the review on top of it.
             WidgetsBinding.instance.addPostFrameCallback((_) {
               if (!context.mounted) return;
-              unawaited(showCheckoutReview(context, state.review!));
+              unawaited(showCheckoutReview(context, pending.lines, review));
             });
           },
         ),

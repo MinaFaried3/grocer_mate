@@ -5,13 +5,17 @@ import 'package:grocer_mate/features/app/presentation/controllers/app_connection
 import 'package:grocer_mate/core/theme/theme_context.dart';
 import 'package:grocer_mate/core/widgets/market_panel.dart';
 
+import '../../../data/models/pending_purchase.dart';
 import '../../controllers/shopping_bloc.dart';
 import '../../controllers/shopping_event.dart';
 import '../../controllers/shopping_state.dart';
 import 'checkout_sheet.dart';
 
-class const PendingPurchasePanel(final ShopState state, {super.key})
-    extends StatelessWidget {
+class const PendingPurchasePanel(
+  final PendingPurchase pending,
+  final ShopState state, {
+  super.key,
+}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = context.theme;
@@ -19,7 +23,13 @@ class const PendingPurchasePanel(final ShopState state, {super.key})
       (AppConnectionCubit connection) => connection.online,
     );
     final bloc = context.read<ShoppingBloc>();
-    final pending = state.data!.pending!;
+    final review = state.review;
+    final title = switch ((state.busy, review != null, online)) {
+      (true, _, _) => 'Checking your order',
+      (_, true, _) => 'Order needs your review',
+      (_, _, true) => 'Purchase pending',
+      _ => 'Purchase queued',
+    };
     return MarketPanel(
       child: Column(
         crossAxisAlignment: .start,
@@ -28,24 +38,13 @@ class const PendingPurchasePanel(final ShopState state, {super.key})
           Row(
             children: [
               Icon(
-                state.review != null
+                review != null
                     ? Icons.info_outline
                     : Icons.cloud_upload_outlined,
                 color: theme.colorScheme.primary,
               ),
               const SizedBox(width: 9),
-              Expanded(
-                child: Text(
-                  state.busy
-                      ? 'Checking your order'
-                      : state.review != null
-                      ? 'Order needs your review'
-                      : online
-                      ? 'Purchase pending'
-                      : 'Purchase queued',
-                  style: theme.textTheme.titleMedium,
-                ),
-              ),
+              Expanded(child: Text(title, style: theme.textTheme.titleMedium)),
             ],
           ),
           const SizedBox(height: 6),
@@ -65,9 +64,10 @@ class const PendingPurchasePanel(final ShopState state, {super.key})
             Wrap(
               spacing: 7,
               children: [
-                if (state.review != null)
+                if (review != null)
                   FilledButton.tonal(
-                    onPressed: () => showCheckoutReview(context, state.review!),
+                    onPressed: () =>
+                        showCheckoutReview(context, pending.lines, review),
                     child: const Text('Review changes'),
                   )
                 else if (online)
@@ -82,7 +82,7 @@ class const PendingPurchasePanel(final ShopState state, {super.key})
                       'We’ll check prices and stock when you reconnect.',
                     ),
                   ),
-                if (!pending.attempted || state.review != null)
+                if (!pending.attempted || review != null)
                   TextButton(
                     onPressed: () => bloc.add(const PendingCanceled()),
                     child: const Text('Return to cart'),

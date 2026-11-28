@@ -106,14 +106,15 @@ class MockCheckoutRemoteDS with MockJsonReader implements CheckoutRemoteSource {
     final pending = <({String key, Json payload})>[];
     final keys = <String>{};
     for (final mutation in mutations) {
-      if (mutation is! Json ||
-          mutation['op'] != 'purchase' ||
-          mutation['payload'] is! Json) {
+      if (mutation
+          case final Json purchase &&
+              {'op': 'purchase', 'payload': final Json payload}) {
+        final key = readText(purchase, 'idempotencyKey');
+        if (synced[key] != true && keys.add(key)) {
+          pending.add((key: key, payload: payload));
+        }
+      } else {
         throw const FormatException('Invalid sync mutation.');
-      }
-      final key = readText(mutation, 'idempotencyKey');
-      if (synced[key] != true && keys.add(key)) {
-        pending.add((key: key, payload: mutation['payload'] as Json));
       }
     }
 
@@ -161,7 +162,7 @@ class MockCheckoutRemoteDS with MockJsonReader implements CheckoutRemoteSource {
     }
 
     //------------ Validate the Request ---------------
-    final flags = await readMockJson<Json>(Endpoints.flags);
+    final flags = await this.flags();
     if (flags['maintenanceMode'] == true) {
       throw const EndpointException(
         503,
@@ -172,26 +173,7 @@ class MockCheckoutRemoteDS with MockJsonReader implements CheckoutRemoteSource {
     if (currency != flags['currency']) {
       throw const FormatException('Unsupported currency.');
     }
-    final items = body['items'];
-    if (items is! List || items.isEmpty) {
-      throw const FormatException('Expected purchase items.');
-    }
-    final lines = <String, ({int qty, int? expectedPrice})>{};
-    for (final item in items) {
-      if (item is! Json) {
-        throw const FormatException('Invalid purchase item.');
-      }
-      final id = readText(item, 'productId').toLowerCase();
-      final qty = readInt(item, 'qty', minimum: 1);
-      final price = item.containsKey('expectedPrice')
-          ? readCents(item, 'expectedPrice')
-          : null;
-      final previous = lines[id];
-      if (previous != null && previous.expectedPrice != price) {
-        throw const FormatException('Conflicting prices for the same product.');
-      }
-      lines[id] = (qty: qty + (previous?.qty ?? 0), expectedPrice: price);
-    }
+    final lines = _readItems(body['items']);
 
     //------------ Load Prices, Stock, and Scenario Rules ---------------
     final availability = market['availability'] as Json;
@@ -212,19 +194,14 @@ class MockCheckoutRemoteDS with MockJsonReader implements CheckoutRemoteSource {
     if (rules == null) {
       throw const FormatException('Unknown checkout scenario.');
     }
-    final priceDeltas = _changesForCart(
-      lines.keys.toList(),
-      rules['priceChanges'],
-    );
-    final stockTargets = _changesForCart(
-      lines.keys.toList(),
-      rules['stockChanges'],
-    );
+    final ids = lines.keys.toList();
+    final priceDeltas = _changesForCart(ids, rules['priceChanges']);
+    final stockTargets = _changesForCart(ids, rules['stockChanges']);
 
     //------------ Calculate Line Changes and Fulfillment ---------------
     final changes = <Json>[];
     final outOfStock = <Json>[];
-    final fulfilled = <Json>[];
+    final fulfilled = <String, int>{};
     final missing = <Json>[];
     final orderLines = <Json>[];
     var subtotal = 0;
@@ -265,7 +242,7 @@ class MockCheckoutRemoteDS with MockJsonReader implements CheckoutRemoteSource {
       }
       final availableQty = qty.clamp(0, stock);
       if (availableQty > 0) {
-        fulfilled.add({'productId': id, 'qty': availableQty});
+        fulfilled[id] = availableQty;
         orderLines.add({
           'productId': id,
           'title': product?['title'],
@@ -295,17 +272,11 @@ class MockCheckoutRemoteDS with MockJsonReader implements CheckoutRemoteSource {
     }
 
     //------------ Deduct Fulfilled Stock ---------------
-    for (final line in fulfilled) {
-      final id = readText(line, 'productId');
+    for (final MapEntry(key: id, value: quantity) in fulfilled.entries) {
       final stock =
           (availability[id] as Map?)?['stock'] as int? ??
           readInt(productById[id]!, 'stock');
-      _updateAvailability(
-        availability,
-        id,
-        'stock',
-        stock - readInt(line, 'qty'),
-      );
+      _updateAvailability(availability, id, 'stock', stock - quantity);
     }
 
     //------------ Record the Order and Idempotent Response ---------------
@@ -335,13 +306,39 @@ class MockCheckoutRemoteDS with MockJsonReader implements CheckoutRemoteSource {
       'orderId': orderId,
       'finalTotal': total,
       if (missing.isNotEmpty) ...{
-        'fulfilled': fulfilled,
+        'fulfilled': [
+          for (final MapEntry(key: id, value: quantity) in fulfilled.entries)
+            {'productId': id, 'qty': quantity},
+        ],
         'missing': missing,
         'note': rules['note'],
       },
     };
     if (key != null) market['purchases'][key] = response;
     return response;
+  }
+
+  //------------ Request Items ---------------
+
+  Map<String, ({int qty, int? expectedPrice})> _readItems(Object? items) {
+    if (items is! List || items.isEmpty) {
+      throw const FormatException('Expected purchase items.');
+    }
+    final lines = <String, ({int qty, int? expectedPrice})>{};
+    for (final item in items) {
+      if (item is! Json) throw const FormatException('Invalid purchase item.');
+      final id = readText(item, 'productId').toLowerCase();
+      final qty = readInt(item, 'qty', minimum: 1);
+      final price = item.containsKey('expectedPrice')
+          ? readCents(item, 'expectedPrice')
+          : null;
+      final previous = lines[id];
+      if (previous != null && previous.expectedPrice != price) {
+        throw const FormatException('Conflicting prices for the same product.');
+      }
+      lines[id] = (qty: qty + (previous?.qty ?? 0), expectedPrice: price);
+    }
+    return lines;
   }
 
   Map<String, Json> _changesForCart(List<String> ids, List<dynamic>? changes) {

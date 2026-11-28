@@ -6,7 +6,7 @@ import 'package:grocer_mate/core/theme/theme_context.dart';
 import 'package:grocer_mate/core/widgets/market_panel.dart';
 import 'package:grocer_mate/core/widgets/product_photo.dart';
 
-import '../../../domain/entities/shopping.dart';
+import '../../../domain/entities/cart_line.dart';
 import '../../controllers/shopping_bloc.dart';
 import '../../controllers/shopping_event.dart';
 
@@ -14,9 +14,8 @@ class const ShoppingLineTile({
   super.key,
   required final CartLine line,
   required final bool saved,
-  required final bool selecting,
   required final bool selected,
-  required final ValueChanged<bool> onSelect,
+  final ValueChanged<bool>? onSelect,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -24,6 +23,7 @@ class const ShoppingLineTile({
     final id = product.id;
     final bloc = context.read<ShoppingBloc>();
     final textTheme = context.textTheme;
+    final select = onSelect;
     return MarketPanel(
       padding: const .fromLTRB(12, 10, 8, 8),
       child: Column(
@@ -32,11 +32,11 @@ class const ShoppingLineTile({
           Row(
             crossAxisAlignment: .center,
             children: [
-              if (selecting)
+              if (select != null)
                 Checkbox(
                   semanticLabel: 'Select ${product.title}',
                   value: selected,
-                  onChanged: (value) => onSelect(value ?? false),
+                  onChanged: (value) => select(value ?? false),
                 ),
               SizedBox(
                 width: 55,
@@ -62,7 +62,7 @@ class const ShoppingLineTile({
                   ],
                 ),
               ),
-              if (!selecting)
+              if (select == null)
                 IconButton(
                   tooltip: 'Remove ${product.title}',
                   onPressed: () =>
@@ -73,7 +73,7 @@ class const ShoppingLineTile({
           ),
 
           //------------ Quantity & Move Actions ---------------
-          if (!selecting)
+          if (select == null)
             Wrap(
               alignment: .spaceBetween,
               crossAxisAlignment: .center,
