@@ -1,21 +1,9 @@
 1- reponsive
 2- ios - android - web
-11- demo video
-
-5- offline mode and product details
-11- Outbox	queued	purchase:	user	can	tap	Buy	offline	→ “Queued”;	when	online,	app
-revalidates	and	submits.
-12- idemtoncey
 
  Short	screen	recording	(≤2	min)	showing:	search,	add	to	cart,	save	for	later,	go	offline,queue
 purchase (Bonus),	reconnect	&	resolve	revalidation.
 
-    Performance: Optimize to reduce unnecessary rebuilds and main thread workload;
-   implement pagination, lazy loading, and efficient image/data caching.
-
-
-   • Documentation: Provide a concise README.md that clearly describes all features and
-   functionalities.
 
 
 

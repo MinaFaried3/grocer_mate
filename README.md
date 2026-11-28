@@ -1,57 +1,54 @@
 # GrocerMate
 
-A Flutter grocery storefront with a local market. Browse and filter groceries, manage a cart and saved items, and review stock or price changes at checkout.
+Flutter app for Android, iOS, and web. Start with [main.dart](lib/main.dart) for startup and the [router](lib/core/routing/app_router.dart) for screen and controller wiring.
 
-## Run
+## Run locally
 
-Use Flutter 3.50 or later with Dart 3.14 or later. The catalog and checkout repositories use bundled mock JSON data by default.
+Use Flutter 3.50 with Dart 3.14 or a compatible newer SDK.
 
 ```sh
 flutter pub get
 flutter run
 flutter analyze
-flutter test
 ```
 
-For Chrome, run `flutter run -d chrome --no-web-resources-cdn`. Android, iOS, and web project files are included. The app follows the system light or dark theme.
+For Chrome, run `flutter run -d chrome --no-web-resources-cdn`. The app reads bundled JSON fixtures. The [standalone mock API](tool/mock_api_server.dart) exposes the same mock sources over HTTP for endpoint testing. Start it with `dart run tool/mock_api_server.dart 8080`.
 
-## Try the offline checkout
+## Architecture
 
-The [25-second walkthrough](walkthrough/grocermate_walkthrough.mp4) shows search, the saved list, an offline purchase, and checkout review after reconnecting.
-
-1. Browse the catalog online once. Search for **milk**, add **Milk 2%**, then clear the search and add **Sourdough Bread**.
-2. In **Cart**, move an item to **Saved**, then open **Saved** and move it back. **Select items** enables bulk moves in both lists.
-3. From the cart, open **Settings**, choose **Price and stock changes**, turn on **Offline mode**, and tap **Done**.
-4. Tap **Queue purchase**. The app keeps the queued order and any new cart edits separate.
-5. Turn off **Offline mode**. The app rechecks the queued order and opens a review sheet. Accept new prices, reduce quantities, or remove items before resubmitting.
-
-The selected checkout update applies to the next purchase and saves the changes to the local catalog. The scenarios prefer the products in the checkout examples and fall back to positions in your cart. **Partial fulfillment** places an order for available quantities and returns the remaining quantities to your cart. **Offline mode** works independently of the device’s connection. A fresh web load still needs the static app files from its host.
-
-## Run against an HTTP backend
-
-To test the app over HTTP, start the local demo server from the repository root, then launch Flutter in a second terminal.
-
-```sh
-dart run tool/mock_api_server.dart 8080
-flutter run -d chrome --no-web-resources-cdn --dart-define=GROCER_API_BASE_URL=http://127.0.0.1:8080
+```text
+lib/
+├── main.dart                 App entry point
+├── core/
+│   ├── injection/            Shared GetIt-backed injector
+│   ├── routing/              GoRouter routes and MarketHome shell
+│   ├── network/              Endpoint constants and connectivity adapter
+│   ├── storage/              Hive CE adapter and shared mock market state
+│   ├── theme/                Light and dark themes
+│   ├── helpers/              Shared money formatting
+│   └── widgets/              Shared UI
+└── features/
+    ├── app/                  App root, connectivity banner, and settings
+    ├── catalog/              Browse, search, filters, deals, and product detail
+    └── shopping/             Cart, saved items, checkout, and order history
+assets/mock_api/               Catalog and checkout fixtures
+tool/mock_api_server.dart      Standalone HTTP fixture server
 ```
 
-On an Android emulator, use `http://10.0.2.2:8080`. Use an HTTPS base URL for a deployed backend, including any path prefix such as `/v1`. For Flutter web, the backend must allow the app's origin and the `Content-Type` and `Idempotency-Key` headers.
+Inside `catalog` and `shopping`, `presentation/` holds screens and Bloc/Cubit controllers, `domain/` holds entities and repository contracts, and `data/` holds JSON models, repository implementations, and data sources. Each feature keeps its dependency wiring in `injection/`.
 
-The HTTP demo server resets inventory and orders on restart. Set `MOCK_CHECKOUT_SCENARIO` to `prices`, `stock`, `mixed` or `partial` when starting it to simulate that response on its next purchase. The bundled demo persists inventory and orders on the device and lets you select the scenario in Settings. Each backend URL has its own catalog, cart and outbox storage.
+## How the components work together
 
-## Endpoint data
+- **App and navigation.** Startup waits for the first state from `AppConnectionCubit`. The cubit combines device connectivity with the Settings offline toggle and drives the offline banner. The `MarketHome` shell provides `CatalogBloc` and `ShoppingBloc` to its four tabs. Product and order details open full-screen with their own controllers. Product detail reuses the shell’s `ShoppingBloc`. [Startup](lib/core/injection/dependencies.dart) · [Routes and providers](lib/core/routing/app_router.dart)
+- **Catalog.** `CatalogBloc` handles debounced search, category and brand filters, deals, and pagination. It shares `CatalogRepositoryImpl` with `ProductDetailController`. The repository reads from the bundled mock source and caches products and details in Hive CE for offline browsing. [Catalog repository](lib/features/catalog/data/repositories/catalog_repository_impl.dart)
+- **Cart and saved items.** `ShoppingBloc` persists quantity changes, removals, and individual or bulk moves between Cart and Saved in Hive CE. Cart also shows an order estimate. [ShoppingBloc](lib/features/shopping/presentation/controllers/shopping_bloc.dart)
+- **Checkout.** `ShoppingBloc` saves one pending purchase before sending it through `CheckoutRepositoryImpl`. It retries on startup or reconnect with the same idempotency key. `MarketHome` opens a review sheet when prices or stock change. Confirming a revised purchase assigns a new key, and partial fulfillment returns unfilled quantities to the cart. [Checkout repository](lib/features/shopping/data/repositories/checkout_repository_impl.dart) · [MarketHome](lib/core/routing/market_home.dart)
+- **Orders.** The mock checkout source writes receipts and availability to `MarketStore`. The catalog reads those price and stock updates. `OrdersCubit` and `OrderDetailController` use `LocalOrdersSource` to page through receipts and open one by ID. [Mock checkout source](lib/features/shopping/data/sources/mock_checkout_remote_ds.dart) · [Local orders source](lib/features/shopping/data/sources/local_orders_source.dart)
 
-Each endpoint has a mock JSON file in `assets/mock_api/`. Edit `products.json` to change the searchable catalog, `product.json` for details, `brands.json` for brand choices, and `purchase.json` for checkout scenarios. The demo calculates product counts, totals and stock changes from the request and the dataset. It keeps the supplied example receipt at `/orders/o_7101`, and generates new receipts for completed purchases.
+## Quick review flow
 
-- Catalog reads use `GET /categories`, `/brands?categoryId=...`, `/products?category=...&page=...&pageSize=...&search=...&brand=...`, `/product/{id}` and `/deals-of-day`.
-- Checkout uses `GET /flags` for the request currency and `POST /purchase` with integer quantities, decimal API prices and an `Idempotency-Key` header. Retries use the same key. Accepting a revised order generates a new key.
-- The data layer also exposes `GET /price-history/{id}`, `/inventory/{id}`, `/suggest?q=...`, `/stock-check?ids=...`, `/orders/{id}`, and `POST /sync`. The app's outbox replays through `/purchase` so it can handle the receipt and review payloads. The supplied `/sync` response acknowledges a version and is available for standalone batch demos.
+1. On a fresh install with the app online, search for **Milk 2% 1L** and **Sourdough Bread** and add both to Cart. Move one item to Saved and back.
+2. In Settings, choose **Price and stock changes** and enable **Offline mode**. Tap **Queue purchase** in Cart.
+3. Turn Offline mode off. Accept the new milk price, remove the unavailable bread, and confirm. Open the receipt in Orders.
 
-## Implementation
-
-- API paths are defined in `Endpoints`. After editing the JSON models, run `dart run build_runner build` to regenerate their serializers.
-- Feature injection supplies `MockCatalogRemoteDS` and `MockCheckoutRemoteDS` to the repositories. The standalone mock server uses the same sources.
-- Hive CE stores the offline catalog cache, cart, saved items, queued purchases, and bundled demo market state.
-- The checkout preview calculates prices in integer cents with the sample 5% tax and $1 delivery fee waived at $25. Completed receipts use the total returned by the server.
-- The bundled demo uses product photography from `assets/photos` where available. The catalog also supports image URLs returned by a live backend.
+[Video walkthrough](walkthrough/grocermate_walkthrough.mp4)
